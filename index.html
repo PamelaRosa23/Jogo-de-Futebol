@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pênaltis Flamengo x Vasco</title>
+<style>
+  body {
+    margin: 0;
+    background: #0b6623;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    color: white;
+  }
+  h1 {
+    margin-top: 10px;
+  }
+  canvas {
+    display: block;
+    margin: 20px auto;
+    border: 3px solid white;
+    background-color: #1e7f3f;
+  }
+  button {
+    padding: 10px 20px;
+    margin: 10px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  #info {
+    margin-top: 10px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #score {
+    margin-top: 20px;
+    font-size: 22px;
+  }
+  #score img {
+    vertical-align: middle;
+    width: 30px;
+    height: 30px;
+    margin: 0 5px;
+  }
+  .player-selection {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin: 20px 0;
+  }
+  .player-button {
+    padding: 10px 20px;
+    background-color: #28a745;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 5px;
+  }
+  .player-button:hover {
+    background-color: #218838;
+  }
+</style>
+</head>
+<body>
+
+<h1>Pênaltis - Flamengo x Vasco</h1>
+<p id="info">Escolha seu time</p>
+
+<button onclick="selectTeam('flamengo')">Flamengo</button>
+<button onclick="selectTeam('vasco')">Vasco</button>
+
+<div id="player-selection" class="player-selection"></div>
+
+<p id="score">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Clube_de_Regatas_do_Flamengo_logo.svg/120px-Clube_de_Regatas_do_Flamengo_logo.svg.png" width="30" height="30" alt="Flamengo">
+  <span id="flamengoScore" style="color:red">0</span>
+  |
+  <span id="vascoScore" style="color:black">0</span>
+  <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Club_de_Regatas_Vasco_da_Gama_logo.svg/120px-Club_de_Regatas_Vasco_da_Gama_logo.svg.png" width="30" height="30" alt="Vasco">
+</p>
+
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+  // Variáveis
+  let state = "choose";
+  let team = "";
+  let chosenPlayer = "";
+
+  let flamengoScore = 0;
+  let vascoScore = 0;
+
+  const flamengoPlayers = [
+    "Rossi", "Léo Ortiz", "Léo Pereira", "Vitão", "Varela", "Emerson Royal", "Ayrton Lucas",
+    "Alex Sandro", "Erick Pulgar", "Evertton Araújo", "De la Cruz", "Arrascaeta", "Gonzalo Plata",
+    "Pedro", "Bruno Henrique", "Everton Cebolinha"
+  ];
+
+  const vascoPlayers = [
+    "Léo Jardim", "Paulo Henrique", "Alan Saldivia", "Robert Renan", "Cuiabano",
+    "Hugo Moura", "Thiago Mendes", "Tchê Tchê", "Nuno Moreira", "Andrés Gómez", "David"
+  ];
+
+  let ball = { x: 400, y: 420, vx: 0, vy: 0 };
+  let keeper = { x: 350, y: 70, w: 100, h: 20, dir: 3 };
+  let mouse = { x: 400, y: 100 };
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  // Funções desenho
+
+  function drawField() {
+    ctx.fillStyle = "#1e7f3f";
+    ctx.fillRect(0, 0, 800, 500);
+
+    // Gol
+    ctx.fillStyle = "white";
+    ctx.fillRect(300, 50, 200, 10);
+
+    // Linha central
+    ctx.beginPath();
+    ctx.moveTo(400, 50);
+    ctx.lineTo(400, 500);
+    ctx.strokeStyle = "white";
+    ctx.stroke();
+
+    // Área grande
+    ctx.strokeRect(150, 50, 500, 400);
+
+    // Meia-lua
+    ctx.beginPath();
+    ctx.arc(400, 450, 50, 0, Math.PI, true);
+    ctx.strokeStyle = "white";
+    ctx.stroke();
+
+    // Centro
+    ctx.beginPath();
+    ctx.arc(400, 250, 10, 0, Math.PI * 2);
+    ctx.fillStyle = "white";
+    ctx.fill();
+  }
+
+  function drawPlayer(x, y) {
+    // Cabeça
+    ctx.fillStyle = "#f1c27d";
+    ctx.beginPath();
+    ctx.arc(x, y - 40, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Camisa
+    if (team === "flamengo") {
+      ctx.fillStyle = "red";
+      ctx.fillRect(x - 10, y - 30, 20, 20);
+      ctx.fillStyle = "black";
+      ctx.fillRect(x - 10, y - 20, 20, 10);
+    } else {
+      ctx.fillStyle = "white";
+      ctx.fillRect(x - 10, y - 30, 20, 20);
+      ctx.fillStyle = "black";
+      ctx.fillRect(x - 10, y - 30, 5, 20);
+      ctx.fillRect(x + 5, y - 30, 5, 20);
+    }
+
+    // Pernas
+    ctx.strokeStyle = "black";
+    ctx.beginPath();
+    ctx.moveTo(x, y - 10);
+    ctx.lineTo(x - 10, y + 10);
+    ctx.moveTo(x, y - 10);
+    ctx.lineTo(x + 10, y + 10);
+    ctx.stroke();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 800, 500);
+    drawField();
+
+    // Goleiro
+    ctx.fillStyle = "blue";
+    ctx.fillRect(keeper.x, keeper.y, keeper.w, keeper.h);
+
+    // Jogador
+    drawPlayer(ball.x, ball.y);
+
+    // Bola
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = "white";
+    ctx.fill();
+
+    // Mira
+    if (state === "aim") {
+      ctx.beginPath();
+      ctx.arc(mouse.x, mouse.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "yellow";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(ball.x, ball.y);
+      ctx.lineTo(mouse.x, mouse.y);
+      ctx.strokeStyle = "yellow";
+      ctx.stroke();
+    }
+  }
+
+  // Atualização da lógica
+  function update() {
+    if (state === "shoot") {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      if (ball.y <= 60) {
+        if (ball.x > keeper.x && ball.x < keeper.x + keeper.w) {
+          displayMessage("Você perdeu o gol, não eu.", "orange");
+        } else {
+          if (team === "flamengo") {
+            flamengoScore++;
+            if (flamengoScore === 1) displayMessage("Você é minha pessoa preferida!", "red");
+          } else {
+            vascoScore++;
+            if (vascoScore === 1) displayMessage("Você é minha pessoa preferida!", "black");
+          }
+        }
+        updateScore();
+        reset();
+      }
+    }
+
+    // Movimento goleiro automático
+    keeper.x += keeper.dir;
+    if (keeper.x <= 300 || keeper.x + keeper.w >= 500) keeper.dir *= -1;
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  loop();
+
+  // Seleção do time
+  function selectTeam(t) {
+    team = t;
+    displayPlayerSelection();
+    state = "aim";
+  }
+
+  // Mostrar os jogadores para escolher
+  function displayPlayerSelection() {
+    const playerSelection = document.getElementById("player-selection");
+    playerSelection.innerHTML = "";
+    const players = team === "flamengo" ? flamengoPlayers : vascoPlayers;
+    players.forEach((p) => {
+      const button = document.createElement("button");
+      button.classList.add("player-button");
+      button.innerText = p;
+      button.onclick = () => {
+        chosenPlayer = p;
+        displayMessage(`Jogador escolhido: ${chosenPlayer}. Agora mire e chute!`, team === "flamengo" ? "red" : "black");
+        playerSelection.innerHTML = "";
+      };
+      playerSelection.appendChild(button);
+    });
+  }
+
+  // Atualiza o placar
+  function updateScore() {
+    document.getElementById("flamengoScore").innerText = flamengoScore;
+    document.getElementById("vascoScore").innerText = vascoScore;
+  }
+
+  // Mostra mensagem informativa
+  function displayMessage(msg, color) {
+    const info = document.getElementById("info");
+    info.innerText = msg;
+    info.style.color = color;
+  }
+
+  // Captura o movimento do mouse para a mira
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+
+  // Quando clica, chuta a bola
+  canvas.addEventListener("click", () => {
+    if (state === "aim") {
+      ball.vx = (mouse.x - ball.x) * 0.05;
+      ball.vy = (mouse.y - ball.y) * 0.05;
+      state = "shoot";
+    }
+  });
+
+  // Reseta a bola para nova tentativa
+  function reset() {
+    ball.x = 400;
+    ball.y = 420;
+    ball.vx = 0;
+    ball.vy = 0;
+    state = "aim";
+  }
+</script>
+
+</body>
+</html>
